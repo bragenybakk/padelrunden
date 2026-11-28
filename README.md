@@ -19,4 +19,4 @@ En enkel nettside for å spille **Americano** og **Mexicano** i padel. Alt ligge
 
 ## Publiser med GitHub Pages
 
-Settings → Pages → Deploy from a branch → `main` / root.
+Settings → Pages → Deploy from a branch → `main` / root. Siden ligger på [padel.bragenybakk.no](https://padel.bragenybakk.no) (se `CNAME`).
