@@ -88,7 +88,6 @@ input:focus-visible, button:focus-visible, select:focus-visible { outline: 3px s
 .players li { display: flex; align-items: center; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 5px 6px 5px 12px; font-weight: 500; }
 .players li button { border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; padding: 2px 6px; cursor: pointer; border-radius: 999px; }
 .players li button:hover { color: var(--warn); }
-.example { display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; background: var(--ball); color: var(--ball-ink); border-radius: 4px; padding: 2px 6px; margin-left: 6px; vertical-align: 2px; }
 .summary { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
 .summary strong { font-variant-numeric: tabular-nums; }
 .check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
@@ -171,16 +170,17 @@ footer { font-size: 12px; color: var(--muted); }
 <script>
 (function () {
   const KEY = "padelrunden.v1";
-  const EXAMPLE = ["Ingrid", "Magnus", "Sofie", "Henrik", "Thea", "Jonas", "Emma", "Sander"];
   let uid = 1;
   const freshState = () => ({
     mode: "americano", points: 24, courts: 2, sitBonus: true,
-    players: EXAMPLE.map(n => ({ id: "p" + (uid++), name: n })), isExample: true,
+    players: [],
     rounds: [], started: false, view: "setup", confirmReset: false
   });
   let S;
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
   if (!S || !Array.isArray(S.players)) S = freshState();
+  // Tidligere versjoner startet med eksempelspillere: fjern dem hvis de fortsatt ligger lagret.
+  if (S.isExample) { if (!S.started) S.players = []; delete S.isExample; }
   S.players.forEach(p => { const n = parseInt(String(p.id).slice(1)); if (n >= uid) uid = n + 1; });
   S.confirmReset = false;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -317,10 +317,9 @@ footer { font-size: 12px; color: var(--muted); }
       </div>
       <p class="hint">Hver kamp spilles til summen av poengene er ${S.points}, for eksempel ${Math.ceil(S.points / 2) + 3}–${S.points - Math.ceil(S.points / 2) - 3}. Hver spiller får lagets poeng i tabellen.</p>
       <div class="field">
-        <span class="label">Spillere (${n})${S.isExample && !lock ? '<span class="example">Eksempel</span>' : ""}</span>
+        <span class="label">Spillere (${n})</span>
         ${lock ? "" : `<form class="addrow" id="addform"><input type="text" id="newname" placeholder="Navn på spiller" autocomplete="off" maxlength="30"><button class="btn" type="submit">Legg til</button></form>`}
         <ul class="players">${S.players.map(p => `<li>${esc(p.name)}${lock ? "" : `<button data-del="${p.id}" aria-label="Fjern ${esc(p.name)}">×</button>`}</li>`).join("")}</ul>
-        ${S.isExample && !lock ? `<button class="btn" data-act="clear" style="align-self:flex-start">Fjern eksempelspillerne</button>` : ""}
       </div>
       <label class="check"><input type="checkbox" id="sitbonus" ${S.sitBonus ? "checked" : ""} ${lock ? "disabled" : ""}>
         <span>Gi spillere som står over halvparten av poengene (${Math.round(S.points / 2)}) for runden, så tabellen blir rettferdig.</span></label>
@@ -392,14 +391,16 @@ footer { font-size: 12px; color: var(--muted); }
     if (t.dataset.set) { S[t.dataset.set] = t.dataset.val; save(); render(); return; }
     if (t.dataset.del) { S.players = S.players.filter(p => p.id !== t.dataset.del); save(); render(); return; }
     const a = t.dataset.act;
-    if (a === "clear") { S.players = []; S.isExample = false; }
+    // Knapper uten data-act (som «Legg til») håndteres andre steder. Å tegne siden på nytt
+    // her ville fjernet skjemaet før det rakk å sendes.
+    if (!a) return;
     if (a === "start") { S.started = true; S.rounds = []; newRound(); S.view = "round"; }
     if (a === "next") { newRound(); window.scrollTo(0, 0); }
     if (a === "undo") { S.rounds.pop(); if (!S.rounds.length) { S.started = false; S.view = "setup"; } }
     if (a === "askreset") S.confirmReset = true;
     if (a === "cancelreset") S.confirmReset = false;
     if (a === "reset") { const keep = { mode: S.mode, points: S.points, courts: S.courts, sitBonus: S.sitBonus, players: S.players };
-      S = Object.assign(freshState(), keep, { isExample: false }); }
+      S = Object.assign(freshState(), keep); }
     save(); render();
   });
   document.addEventListener("submit", e => {
@@ -407,7 +408,6 @@ footer { font-size: 12px; color: var(--muted); }
     e.preventDefault();
     const inp = $("#newname"); const names = inp.value.split(",").map(s => s.trim()).filter(Boolean);
     if (!names.length) return;
-    if (S.isExample) { S.players = []; S.isExample = false; }
     names.forEach(n => S.players.push({ id: "p" + (uid++), name: n }));
     save(); render(); $("#newname") && $("#newname").focus();
   });
